@@ -1,0 +1,7 @@
+{
+  "apphosting": {
+    "source": ".",
+    "region": "us-east1",
+    "backend": "siac-es-backend"
+  }
+}
