@@ -7,6 +7,7 @@ declare module "next-auth" {
     institucionId?: string | null;
     unidadId?: string | null;
     programaId?: string | null;
+    debeCambiarPassword?: boolean;
   }
 
   interface Session {
@@ -16,6 +17,7 @@ declare module "next-auth" {
       institucionId?: string | null;
       unidadId?: string | null;
       programaId?: string | null;
+      debeCambiarPassword?: boolean;
     };
   }
 }

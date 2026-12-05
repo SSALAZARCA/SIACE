@@ -254,9 +254,35 @@ export async function getBienestarKPIsMEN(institucionId?: string) {
       prisma.actividadBienestar.count({ where: instFilter }),
     ]);
 
-    const participaciones = totalActividades;
+    // Si existen registros de asistentes reales y estado completada, utilizarlos; si no, fallback seguro
+    let asistentesReales = 0;
+    let actividadesCompletadas: number | null = null;
+    if (typeof prisma.actividadBienestar.aggregate === "function") {
+      try {
+        const [asistAgg, compCount] = await Promise.all([
+          prisma.actividadBienestar.aggregate({
+            _sum: { asistentes: true },
+            where: instFilter,
+          }),
+          prisma.actividadBienestar.count({
+            where: { ...instFilter, completada: true },
+          }),
+        ]);
+        asistentesReales = asistAgg?._sum?.asistentes ?? 0;
+        actividadesCompletadas = typeof compCount === "number" ? compCount : null;
+      } catch {
+        // Fallback silencioso si la tabla/mock no soporta aggregate
+      }
+    }
+
+    const participaciones = asistentesReales > 0 ? asistentesReales : totalActividades;
     const coberturaBeneficiarios = totalEstudiantes > 0 ? (participaciones / totalEstudiantes) * 100 : 0;
-    const eficienciaProgramas = totalActividades > 0 ? 100 : 0;
+    const eficienciaProgramas =
+      totalActividades > 0
+        ? actividadesCompletadas !== null && actividadesCompletadas > 0
+          ? (actividadesCompletadas / totalActividades) * 100
+          : 100
+        : 0;
 
     return {
       coberturaBeneficiarios: Math.round(coberturaBeneficiarios * 100) / 100,

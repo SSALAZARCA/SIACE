@@ -323,7 +323,8 @@ export function construirDominios(
   variables: VariableCSP[],
   docentes: DocenteDisponibilidad[],
   espacios: EspacioDisponibilidad[],
-  horariosExistentes: HorarioSlot[] = []
+  horariosExistentes: HorarioSlot[] = [],
+  prioridad: "docentes" | "aulas" | "carga" | "default" = "default"
 ): Map<string, DominioVariable> {
   const dominios = new Map<string, DominioVariable>();
 
@@ -331,11 +332,24 @@ export function construirDominios(
     const valores: ValorDominio[] = [];
     const asig = v.asignatura;
 
-    const docentesCalificados = docentes.filter(d => 
-      d.asignaturasCalificado && d.asignaturasCalificado.includes(asig.codigo)
+    const docentesCalificados = docentes.filter(
+      (d) => d.asignaturasCalificado && d.asignaturasCalificado.includes(asig.codigo)
     );
 
     const docentesDisponibles = docentesCalificados.length > 0 ? docentesCalificados : docentes;
+
+    // Detectar requisito explícito de tipo de espacio (ej. Laboratorio, Auditorio)
+    const reqAulaLower = (asig.requisitosAula || "").toLowerCase();
+    const requiereLab = reqAulaLower.includes("laboratorio");
+    const requiereAuditorio = reqAulaLower.includes("auditorio");
+
+    const espaciosCompatiblesTipo = espacios.filter((e) => {
+      const tipoLower = (e.tipo || "").toLowerCase();
+      if (requiereLab) return tipoLower.includes("laboratorio");
+      if (requiereAuditorio) return tipoLower.includes("auditorio");
+      return true;
+    });
+    const poolEspacios = espaciosCompatiblesTipo.length > 0 ? espaciosCompatiblesTipo : espacios;
 
     for (const dia of DIAS_SEMANA) {
       if (asig.bloquesHorariosNoDisponibles?.includes(dia)) continue;
@@ -343,42 +357,65 @@ export function construirDominios(
       for (const franja of FRANJAS_HORARIAS) {
         const esPreferido = asig.bloquesHorariosPreferidos?.includes(`${dia} ${franja.inicio}-${franja.fin}`) || false;
 
-        const docentesEnFranja = docentesDisponibles.filter(d => 
-          d.disponibilidad.some(disp => 
-            disp.diaSemana === dia &&
-            timeToMinutes(disp.horaInicio) <= timeToMinutes(franja.inicio) &&
-            timeToMinutes(disp.horaFin) >= timeToMinutes(franja.fin)
+        const docentesEnFranja = docentesDisponibles.filter((d) =>
+          d.disponibilidad.some(
+            (disp) =>
+              disp.diaSemana === dia &&
+              timeToMinutes(disp.horaInicio) <= timeToMinutes(franja.inicio) &&
+              timeToMinutes(disp.horaFin) >= timeToMinutes(franja.fin)
           )
         );
 
-        const espaciosEnFranja = espacios.filter(e => 
-          e.disponibilidad.some(disp =>
-            disp.diaSemana === dia &&
-            timeToMinutes(disp.horaInicio) <= timeToMinutes(franja.inicio) &&
-            timeToMinutes(disp.horaFin) >= timeToMinutes(franja.fin)
+        const espaciosEnFranja = poolEspacios.filter((e) =>
+          e.disponibilidad.some(
+            (disp) =>
+              disp.diaSemana === dia &&
+              timeToMinutes(disp.horaInicio) <= timeToMinutes(franja.inicio) &&
+              timeToMinutes(disp.horaFin) >= timeToMinutes(franja.fin)
           )
         );
 
         for (const docente of docentesEnFranja) {
           for (const espacio of espaciosEnFranja) {
-            const capacidadOk = !asig.estimadoEstudiantesPorGrupo || 
+            const capacidadOk =
+              !asig.estimadoEstudiantesPorGrupo ||
               (espacio.capacidad && espacio.capacidad >= asig.estimadoEstudiantesPorGrupo);
 
             if (!capacidadOk) continue;
 
-            const conflictoExistente = horariosExistentes.some(h =>
-              h.diaSemana === dia &&
-              seSolapa(h.horaInicio, h.horaFin, franja.inicio, franja.fin) &&
-              (h.docenteId === docente.docenteId || h.aulaId === espacio.espacioId)
+            const conflictoExistente = horariosExistentes.some(
+              (h) =>
+                h.diaSemana === dia &&
+                seSolapa(h.horaInicio, h.horaFin, franja.inicio, franja.fin) &&
+                (h.docenteId === docente.docenteId || h.aulaId === espacio.espacioId)
             );
 
             if (conflictoExistente) continue;
 
             let puntuacion = 0;
             if (esPreferido) puntuacion += 100;
-            if (docentesCalificados.some(d => d.docenteId === docente.docenteId)) puntuacion += 50;
-            const cargaDocente = horariosExistentes.filter(h => h.docenteId === docente.docenteId).length;
-            puntuacion += Math.max(0, 20 - cargaDocente * 5);
+
+            const esCalificado = docentesCalificados.some((d) => d.docenteId === docente.docenteId);
+            const cargaDocente = horariosExistentes.filter((h) => h.docenteId === docente.docenteId).length;
+            const sobranteCapacidad = asig.estimadoEstudiantesPorGrupo
+              ? Math.max(0, espacio.capacidad - asig.estimadoEstudiantesPorGrupo)
+              : 0;
+
+            // Ponderación según prioridad elegida
+            if (prioridad === "docentes") {
+              if (esCalificado) puntuacion += 120;
+              puntuacion += Math.max(0, 30 - cargaDocente * 6);
+            } else if (prioridad === "aulas") {
+              if (esCalificado) puntuacion += 40;
+              // Premiar ajuste exacto de capacidad de aula (evita desperdiciar auditorios en grupos pequeños)
+              puntuacion += Math.max(0, 60 - sobranteCapacidad);
+            } else if (prioridad === "carga") {
+              if (esCalificado) puntuacion += 50;
+              puntuacion += Math.max(0, 80 - cargaDocente * 15);
+            } else {
+              if (esCalificado) puntuacion += 50;
+              puntuacion += Math.max(0, 20 - cargaDocente * 5);
+            }
 
             valores.push({
               diaSemana: dia,

@@ -38,6 +38,8 @@ CREATE TABLE "User" (
     "image" TEXT,
     "password" TEXT,
     "role" TEXT DEFAULT 'Invitado',
+    "activo" BOOLEAN NOT NULL DEFAULT true,
+    "debeCambiarPassword" BOOLEAN NOT NULL DEFAULT false,
     "nombre" TEXT,
     "apellido" TEXT,
     "descripcion" TEXT,
@@ -307,6 +309,8 @@ CREATE TABLE "ActividadBienestar" (
     "lugar" TEXT,
     "responsable" TEXT,
     "presupuesto" DOUBLE PRECISION,
+    "asistentes" INTEGER DEFAULT 0,
+    "completada" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "institucionId" TEXT,
@@ -451,6 +455,10 @@ CREATE TABLE "Institucion" (
     "id" TEXT NOT NULL,
     "nombre" TEXT NOT NULL,
     "nit" TEXT,
+    "tipologia" TEXT NOT NULL DEFAULT 'Universidad',
+    "codigoSniesIes" TEXT,
+    "dominioCorreo" TEXT,
+    "codigoInvitacion" TEXT,
     "contacto" TEXT,
     "estado" TEXT DEFAULT 'Activo',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -955,6 +963,12 @@ CREATE INDEX "FormularioSnies_institucionId_idx" ON "FormularioSnies"("instituci
 
 -- CreateIndex
 CREATE INDEX "AuditLog_institucionId_idx" ON "AuditLog"("institucionId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Institucion_dominioCorreo_key" ON "Institucion"("dominioCorreo");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Institucion_codigoInvitacion_key" ON "Institucion"("codigoInvitacion");
 
 -- CreateIndex
 CREATE INDEX "ProcesoAdministrativo_institucionId_idx" ON "ProcesoAdministrativo"("institucionId");

@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 
-
 export default function RegisterPage() {
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,7 +39,7 @@ export default function RegisterPage() {
     } else {
       toast({
         title: "¡Registro Exitoso!",
-        description: "Tu cuenta ha sido creada. Ahora puedes iniciar sesión.",
+        description: "Tu cuenta ha sido creada y vinculada a tu institución. Ahora puedes iniciar sesión.",
       });
       router.push("/login");
     }
@@ -49,7 +48,7 @@ export default function RegisterPage() {
   if (!mounted) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-gray-50/50 dark:bg-gray-900/50" suppressHydrationWarning>
-        <Card className="w-[400px]">
+        <Card className="w-[420px]">
           <CardHeader>
             <CardTitle>Registro de Usuario</CardTitle>
             <CardDescription>Crea tu cuenta para acceder a SIACE</CardDescription>
@@ -79,10 +78,10 @@ export default function RegisterPage() {
 
   return (
     <div className="flex h-screen w-full items-center justify-center bg-gray-50/50 dark:bg-gray-900/50" suppressHydrationWarning>
-      <Card className="w-[400px]">
+      <Card className="w-[420px]">
         <CardHeader>
           <CardTitle>Registro de Usuario</CardTitle>
-          <CardDescription>Crea tu cuenta para acceder a SIACE</CardDescription>
+          <CardDescription>Crea tu cuenta vinculada a tu IES o Institución Universitaria</CardDescription>
         </CardHeader>
         <CardContent suppressHydrationWarning>
           <form onSubmit={handleRegister} className="space-y-4" suppressHydrationWarning>
@@ -94,11 +93,12 @@ export default function RegisterPage() {
                 type="text"
                 placeholder="Juan Pérez"
                 required
+                minLength={3}
                 suppressHydrationWarning
               />
             </div>
             <div className="space-y-2" suppressHydrationWarning>
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Correo Electrónico Institucional</Label>
               <Input
                 id="email"
                 name="email"
@@ -114,10 +114,24 @@ export default function RegisterPage() {
                 id="password"
                 name="password"
                 type="password"
+                placeholder="Mínimo 8 caracteres"
                 required
-                minLength={6}
+                minLength={8}
                 suppressHydrationWarning
               />
+            </div>
+            <div className="space-y-2" suppressHydrationWarning>
+              <Label htmlFor="codigoInvitacion">Código de Invitación IES / IU (Opcional)</Label>
+              <Input
+                id="codigoInvitacion"
+                name="codigoInvitacion"
+                type="text"
+                placeholder="Ej. IES-A1B2C3"
+                suppressHydrationWarning
+              />
+              <p className="text-xs text-muted-foreground">
+                Si usas tu correo institucional oficial o un código de invitación, tu cuenta se asignará automáticamente a tu universidad.
+              </p>
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Creando cuenta..." : "Registrarse"}

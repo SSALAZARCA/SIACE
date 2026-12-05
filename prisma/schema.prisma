@@ -43,10 +43,12 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
-  password      String?
-  role          String?   @default("Invitado")
-  accounts      Account[]
-  sessions      Session[]
+  password            String?
+  role                String?   @default("Invitado")
+  activo              Boolean   @default(true)
+  debeCambiarPassword Boolean   @default(false)
+  accounts            Account[]
+  sessions            Session[]
 
   // Perfil extendido
   nombre                 String?
@@ -415,6 +417,8 @@ model ActividadBienestar {
   lugar       String?
   responsable String?
   presupuesto Float?
+  asistentes  Int?      @default(0)
+  completada  Boolean   @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -595,13 +599,17 @@ model AuditLog {
 // ------------------------------------
 
 model Institucion {
-  id        String   @id @default(cuid())
-  nombre    String
-  nit       String?
-  contacto  String?
-  estado    String?  @default("Activo")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String   @id @default(cuid())
+  nombre           String
+  nit              String?
+  tipologia        String   @default("Universidad") // "Universidad" | "Institución Universitaria" | "Institución Tecnológica" | "Institución Técnica Profesional"
+  codigoSniesIes   String?
+  dominioCorreo    String?  @unique // Ej: "unorte.edu.co" para vinculación automática de registros
+  codigoInvitacion String?  @unique // Código único para registro aislado de usuarios en esta IES/IU
+  contacto         String?
+  estado           String?  @default("Activo")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   unidades             UnidadOrganizacional[]
   usuarios             User[]

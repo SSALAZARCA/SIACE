@@ -310,6 +310,7 @@ export async function createUser(formData: FormData) {
           email: normalizedEmail,
           password: hashedPassword,
           role: validatedData.role,
+          debeCambiarPassword: true,
           institucionId,
           unidadId: validatedData.unidadId || null,
           programaId: validatedData.programaId || null,
@@ -367,6 +368,8 @@ export async function getUsers() {
         name: true,
         email: true,
         role: true,
+        activo: true,
+        debeCambiarPassword: true,
         nombre: true,
         apellido: true,
         institucionId: true,
@@ -380,6 +383,33 @@ export async function getUsers() {
   } catch (error) {
     console.error("Error fetching users:", error);
     return [];
+  }
+}
+
+export async function toggleUserActive(userId: string, activo: boolean) {
+  try {
+    const { user: currentUser, institucionId } = await checkAdmin(false);
+    if (userId === currentUser.id) {
+      throw new Error("No puedes suspender tu propia cuenta.");
+    }
+
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (!target || target.institucionId !== institucionId || target.role === "SuperAdmin") {
+      throw new Error("Acción denegada");
+    }
+
+    await prisma.user.update({
+      where: { id: target.id },
+      data: { activo },
+    });
+
+    await logAudit(currentUser.id, "UPDATE", "UserStatus", `Set user ${userId} activo=${activo}`);
+    revalidatePath("/admin/gestion-usuarios");
+    return { success: true };
+  } catch (error: unknown) {
+    console.error("Error toggling user status:", error);
+    const message = error instanceof Error ? error.message : "Error al actualizar estado del usuario.";
+    return { success: false, error: message };
   }
 }
 

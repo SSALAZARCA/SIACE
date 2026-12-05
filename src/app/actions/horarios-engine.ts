@@ -54,7 +54,7 @@ export async function generarHorarioAutomatico(input: GeneracionInput): Promise<
     }
 
     const variables = construirVariables(asignaturas);
-    const dominios = construirDominios(variables, docentes, espacios, []);
+    const dominios = construirDominios(variables, docentes, espacios, [], input.prioridad || "default");
 
     const ctx: SolverContext = {
       iteraciones: 0,

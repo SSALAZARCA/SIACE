@@ -341,3 +341,51 @@ export function buildSniesBatchXml(
 
   return xml;
 }
+
+export interface SniesValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+/**
+ * Valida la estructura y metadatos mínimos requeridos por el MEN antes de exportar XML SNIES.
+ */
+export function validateSniesXmlPayload(
+  header: SniesFormularioHeader,
+  datos: Record<string, unknown> | Array<Record<string, unknown>>
+): SniesValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  if (!header.tipo || !header.tipo.trim()) {
+    errors.push("El campo 'tipo' del formulario SNIES es obligatorio.");
+  }
+
+  if (header.periodo && !/^\d{4}-[12]$/.test(header.periodo.trim())) {
+    warnings.push(`El periodo '${header.periodo}' no sigue el formato estándar SNIES YYYY-1 o YYYY-2.`);
+  }
+
+  if (header.fechaCreacion && !formatIsoDate(header.fechaCreacion)) {
+    errors.push("La fecha de creación no es una fecha válida ISO 8601.");
+  }
+
+  if (Array.isArray(datos)) {
+    if (datos.length === 0) {
+      warnings.push("El formulario no contiene registros en 'datos'.");
+    }
+  } else if (!datos || typeof datos !== "object" || Object.keys(datos).length === 0) {
+    warnings.push("El objeto 'datos' está vacío.");
+  }
+
+  if (!header.codigoIes) {
+    warnings.push("No se especificó 'codigoIes'; se recomienda incluir el código institucional SNIES.");
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+  };
+}
+

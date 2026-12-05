@@ -8,7 +8,16 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
-import { getUsers, getUnidades, getProgramas, updateUserRole, deleteUser, createUser } from "@/app/actions/admin";
+import {
+  getUsers,
+  getUnidades,
+  getProgramas,
+  updateUserRole,
+  deleteUser,
+  createUser,
+  toggleUserActive,
+} from "@/app/actions/admin";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -73,6 +82,7 @@ const GestionUsuariosPage = () => {
   const [programasEducativos, setProgramasEducativos] = useState<any[]>([]);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [filteredProgramasForm, setFilteredProgramasForm] = useState<any[]>([]);
+  const [tempCreds, setTempCreds] = useState<{ email: string; password: string } | null>(null);
   const { data: session } = useSession();
   const isDirector = session?.user?.role === "Director de Programa";
 
@@ -136,6 +146,9 @@ const GestionUsuariosPage = () => {
        
        const res = await createUser(formData);
        if (res.success) {
+           if (res.temporaryPassword) {
+             setTempCreds({ email: values.email, password: res.temporaryPassword });
+           }
            await fetchData();
        } else {
            alert(res.error);
@@ -151,6 +164,15 @@ const GestionUsuariosPage = () => {
         tipoDedicacion: undefined,
      });
   }
+
+  const handleToggleActive = async (id: string, currentActivo: boolean) => {
+    const res = await toggleUserActive(id, !currentActivo);
+    if (res.success) {
+      await fetchData();
+    } else if (res.error) {
+      alert(res.error);
+    }
+  };
 
   const handleEdit = (user: User) => {
     setEditingUserId(user.id);
@@ -188,6 +210,21 @@ const GestionUsuariosPage = () => {
       <p className="leading-7 [&:not(:first-child)]:mt-6">
         Administra los usuarios del sistema, sus roles y asociaciones.
       </p>
+
+      {tempCreds && (
+        <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div>
+            <p className="font-semibold">Contraseña temporal generada (se muestra una sola vez):</p>
+            <p className="text-muted-foreground mt-1">
+              Usuario: <strong>{tempCreds.email}</strong> · Clave:{" "}
+              <code className="px-2 py-0.5 rounded bg-background border font-mono">{tempCreds.password}</code>
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setTempCreds(null)}>
+            Entendido
+          </Button>
+        </div>
+      )}
 
       {/* Formulario */}
       <div className="mt-8 mb-12 p-6 border rounded-lg bg-card shadow-sm">
@@ -343,22 +380,36 @@ const GestionUsuariosPage = () => {
               <TableHead>Nombre Completo</TableHead>
               <TableHead>Correo</TableHead>
               <TableHead>Rol</TableHead>
+              <TableHead>Estado</TableHead>
               <TableHead>Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {usuarios.map((user) => {
-                const unidad = unidadesAcademicas.find(u => u.id === user.unidadId);
-                const programa = programasEducativos.find(p => p.id === user.programaId);
+                const isActivo = user.activo !== false;
                 return (
                   <TableRow key={user.id}>
                     <TableCell>{user.name}</TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>{user.role}</TableCell>
+                    <TableCell>
+                      <Badge variant={isActivo ? "default" : "destructive"}>
+                        {isActivo ? "Activo" : "Suspendido"}
+                      </Badge>
+                    </TableCell>
                     <TableCell className="space-x-2">
                     <Button variant="ghost" size="icon" onClick={() => handleEdit(user)} aria-label="Editar">
                         <FileEdit className="h-4 w-4" />
                     </Button>
+                    {!isDirector && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggleActive(user.id, isActivo)}
+                      >
+                        {isActivo ? "Suspender" : "Activar"}
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" onClick={() => handleDelete(user.id)} aria-label="Eliminar">
                         <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>

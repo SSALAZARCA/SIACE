@@ -115,6 +115,10 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        if (user.activo === false) {
+          throw new Error("Tu cuenta está suspendida. Contacta al administrador de tu institución.");
+        }
+
         const isPasswordValid = await bcrypt.compare(credentials.password, user.password);
 
         if (!isPasswordValid) {
@@ -159,6 +163,7 @@ export const authOptions: NextAuthOptions = {
           institucionId: institucionId ?? undefined,
           unidadId: user.unidadId ?? undefined,
           programaId: user.programaId ?? undefined,
+          debeCambiarPassword: Boolean(user.debeCambiarPassword),
         };
       },
     }),
@@ -171,6 +176,7 @@ export const authOptions: NextAuthOptions = {
         session.user.institucionId = token.institucionId as string | undefined;
         session.user.unidadId = token.unidadId as string | undefined;
         session.user.programaId = token.programaId as string | undefined;
+        session.user.debeCambiarPassword = Boolean(token.debeCambiarPassword);
       }
       return session;
     },
@@ -181,6 +187,7 @@ export const authOptions: NextAuthOptions = {
         token.institucionId = user.institucionId;
         token.unidadId = user.unidadId;
         token.programaId = user.programaId;
+        token.debeCambiarPassword = user.debeCambiarPassword;
       }
       return token;
     },

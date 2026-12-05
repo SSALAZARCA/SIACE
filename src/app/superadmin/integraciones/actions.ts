@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { logAudit } from "@/lib/audit";
+import { encryptSecret } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/rbac";
 
@@ -23,6 +24,7 @@ export async function upsertIntegracion(data: {
   try {
     const session = await requireSuperAdmin();
     const validated = UpsertIntegracionSchema.parse(data);
+    const encryptedApiKey = encryptSecret(validated.apiKey);
 
     const existing = await prisma.configuracionIntegracion.findFirst({
       where: { proveedor: validated.proveedor },
@@ -32,7 +34,7 @@ export async function upsertIntegracion(data: {
       ? await prisma.configuracionIntegracion.update({
           where: { id: existing.id },
           data: {
-            apiKey: validated.apiKey,
+            apiKey: encryptedApiKey,
             webhookUrl: validated.webhookUrl || null,
             activa: validated.activa,
           },
@@ -47,7 +49,7 @@ export async function upsertIntegracion(data: {
       : await prisma.configuracionIntegracion.create({
           data: {
             proveedor: validated.proveedor,
-            apiKey: validated.apiKey,
+            apiKey: encryptedApiKey,
             webhookUrl: validated.webhookUrl || null,
             activa: validated.activa,
           },

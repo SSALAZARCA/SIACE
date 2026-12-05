@@ -24,6 +24,33 @@ function validateCsrfToken(token: string, storedToken: string): boolean {
   }
 }
 
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session || session.user.role !== "SuperAdmin") {
+      return NextResponse.json({ impersonating: false });
+    }
+
+    const activeId = req.cookies.get("activeInstitucionId")?.value;
+    if (!activeId) {
+      return NextResponse.json({ impersonating: false });
+    }
+
+    const institucion = await prisma.institucion.findUnique({
+      where: { id: activeId },
+      select: { id: true, nombre: true, tipologia: true },
+    });
+
+    if (!institucion) {
+      return NextResponse.json({ impersonating: false });
+    }
+
+    return NextResponse.json({ impersonating: true, institucion });
+  } catch {
+    return NextResponse.json({ impersonating: false });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);

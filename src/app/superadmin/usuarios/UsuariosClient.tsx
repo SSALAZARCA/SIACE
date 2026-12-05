@@ -16,6 +16,7 @@ export default function UsuariosClient({ initialData }: { initialData: any[] }) 
   const [usuarios, setUsuarios] = useState(initialData);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [tempCreds, setTempCreds] = useState<{ email: string; password: string } | null>(null);
   const { toast } = useToast();
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -35,6 +36,9 @@ export default function UsuariosClient({ initialData }: { initialData: any[] }) 
     if (res.success) {
       toast({ title: "Usuario Creado", description: "Se ha registrado el usuario global." });
       setUsuarios([...usuarios, res.data]);
+      if (res.temporaryPassword) {
+        setTempCreds({ email: data.email, password: res.temporaryPassword });
+      }
       setIsOpen(false);
     } else {
       toast({ title: "Error", description: res.error, variant: "destructive" });
@@ -43,18 +47,32 @@ export default function UsuariosClient({ initialData }: { initialData: any[] }) 
 
   const handleDelete = async (id: string, email: string) => {
     if (confirm(`¿Estás seguro de eliminar el usuario ${email}?`)) {
-        const res = await deleteGlobalUser(id);
-        if (res.success) {
-            setUsuarios(usuarios.filter(u => u.id !== id));
-            toast({ title: "Usuario Eliminado" });
-        } else {
-            toast({ title: "Error", description: res.error, variant: "destructive" });
-        }
+      const res = await deleteGlobalUser(id);
+      if (res.success) {
+        setUsuarios(usuarios.filter((u) => u.id !== id));
+        toast({ title: "Usuario Eliminado" });
+      } else {
+        toast({ title: "Error", description: res.error, variant: "destructive" });
+      }
     }
-  }
+  };
 
   return (
-    <div className="bg-white p-6 rounded-xl border shadow-sm">
+    <div className="bg-card p-6 rounded-xl border shadow-sm space-y-4">
+      {tempCreds && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div>
+            <p className="font-semibold">Contraseña temporal generada (se muestra una sola vez):</p>
+            <p className="text-muted-foreground mt-1">
+              Usuario: <strong>{tempCreds.email}</strong> · Clave:{" "}
+              <code className="px-2 py-0.5 rounded bg-background border font-mono">{tempCreds.password}</code>
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setTempCreds(null)}>
+            Entendido
+          </Button>
+        </div>
+      )}
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-semibold">Lista de Cuentas Globales</h2>
         

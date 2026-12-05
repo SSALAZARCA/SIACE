@@ -5,12 +5,13 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
-import { getPerfil, updatePerfil } from "@/app/actions/perfil";
+import { changePassword, getPerfil, updatePerfil } from "@/app/actions/perfil";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,6 +49,9 @@ const PerfilPage = () => {
   const [userData, setUserData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [filteredProgramas, setFilteredProgramas] = useState(programasEducativosMock);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changingPwd, setChangingPwd] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
 
@@ -320,6 +324,67 @@ const PerfilPage = () => {
                     </form>
                   </Form>
                 </CardContent>
+            </Card>
+
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>Seguridad · Cambiar Contraseña</CardTitle>
+                <CardDescription>
+                  Actualiza tu contraseña periódicamente o reemplaza tu clave temporal asignada.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setChangingPwd(true);
+                    const res = await changePassword({ currentPassword, newPassword });
+                    setChangingPwd(false);
+                    if (res.success) {
+                      setCurrentPassword("");
+                      setNewPassword("");
+                      toast({
+                        title: "Contraseña actualizada",
+                        description: "Tu nueva contraseña se guardó correctamente.",
+                      });
+                    } else {
+                      toast({
+                        variant: "destructive",
+                        title: "Error al cambiar contraseña",
+                        description: res.error,
+                      });
+                    }
+                  }}
+                  className="grid gap-4 sm:grid-cols-2"
+                >
+                  <div className="space-y-2">
+                    <Label htmlFor="current-password">Contraseña actual</Label>
+                    <Input
+                      id="current-password"
+                      type="password"
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-password">Nueva contraseña (mín. 8 caracteres)</Label>
+                    <Input
+                      id="new-password"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end">
+                    <Button type="submit" variant="outline" disabled={changingPwd}>
+                      {changingPwd ? "Actualizando..." : "Actualizar Contraseña"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
             </Card>
         </div>
       </div>
