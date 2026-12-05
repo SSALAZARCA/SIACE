@@ -112,6 +112,8 @@ describe("UI Modernization, Navigation & Guided Tour Suite", () => {
       expect(content).toContain("<Breadcrumbs");
       expect(content).toContain("<ThemeToggle");
       expect(content).toContain("<GuidedTour");
+      expect(content).toContain('"/api/shell-context"');
+      expect(content).not.toContain("getActiveShellContextAction");
     });
   });
 });

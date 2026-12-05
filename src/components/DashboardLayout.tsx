@@ -41,12 +41,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import React, { useEffect, useState } from "react";
 
-import { getActiveShellContextAction, type ShellContextData } from "@/app/actions/tenant";
-import { marcarNotificacionLeida } from "@/app/comunicacion-notificaciones/actions";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CommandPalette } from "@/components/command-palette";
 import { GuidedTour, triggerGuidedTour } from "@/components/guided-tour";
-import { ProgramSelector } from "@/components/program-selector";
+import { ProgramSelector, type ProgramOption } from "@/components/program-selector";
 import { ThemeToggle } from "@/components/theme-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -97,8 +95,28 @@ interface ImpersonationState {
   institucion?: {
     id: string;
     nombre: string;
-    tipologia?: string;
+    tipologia?: string | null;
   };
+}
+
+interface ShellContextData {
+  institucion: {
+    id: string;
+    nombre: string;
+    tipologia: string | null;
+  } | null;
+  activeProgramaId: string | null;
+  activeProgramaNombre: string | null;
+  programs: ProgramOption[];
+  unreadNotifications: number;
+  recentNotifications: {
+    id: string;
+    asunto: string;
+    mensaje: string;
+    leida: boolean;
+    fecha: string;
+    urlDestino: string | null;
+  }[];
 }
 
 const ROLES_GESTION = [
@@ -291,6 +309,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     institucion: null,
     activeProgramaId: null,
     activeProgramaNombre: null,
+    programs: [],
     unreadNotifications: 0,
     recentNotifications: [],
   });
@@ -317,16 +336,32 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isPublicRoute || status !== "authenticated" || !session?.user) return;
 
-    if (session.user.role === "SuperAdmin") {
-      fetch("/api/impersonate")
-        .then((r) => (r.ok ? r.json() : { impersonating: false }))
-        .then((data: ImpersonationState) => setImpersonation(data))
-        .catch(() => setImpersonation({ impersonating: false }));
-    }
+    const controller = new AbortController();
 
-    getActiveShellContextAction()
-      .then((ctx) => setShellCtx(ctx))
-      .catch(() => {});
+    fetch("/api/shell-context", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setImpersonation(data.impersonation || { impersonating: false });
+        setShellCtx({
+          institucion: data.institucion ?? null,
+          activeProgramaId: data.activeProgramaId ?? null,
+          activeProgramaNombre: data.activeProgramaNombre ?? null,
+          programs: Array.isArray(data.programs) ? data.programs : [],
+          unreadNotifications: data.unreadNotifications ?? 0,
+          recentNotifications: Array.isArray(data.recentNotifications)
+            ? data.recentNotifications
+            : [],
+        });
+      })
+      .catch(() => {
+        // Ignorar abortos de navegación o fallos transitorios
+      });
+
+    return () => controller.abort();
   }, [isPublicRoute, status, session, pathname]);
 
   if (isPublicRoute) {
@@ -395,7 +430,12 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const handleMarkNotificationRead = async (id: string) => {
     try {
-      await marcarNotificacionLeida(id);
+      const res = await fetch("/api/shell-context", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notificationId: id }),
+      });
+      if (!res.ok) return;
       setShellCtx((prev) => ({
         ...prev,
         unreadNotifications: Math.max(0, prev.unreadNotifications - 1),
@@ -463,6 +503,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                   fixedProgramaId={userData?.programaId}
                   activeProgramaId={shellCtx.activeProgramaId}
                   activeProgramaNombre={shellCtx.activeProgramaNombre}
+                  programs={shellCtx.programs}
                 />
               </div>
             )}

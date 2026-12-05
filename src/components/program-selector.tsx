@@ -4,8 +4,7 @@ import { BookOpen, Check, ChevronsUpDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { getProgramsForActiveInstitution } from "@/app/actions/programs";
-import { getActiveProgramaIdAction, setActivePrograma } from "@/app/actions/tenant";
+import { setActivePrograma } from "@/app/actions/tenant";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,47 +15,30 @@ import {
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
+export interface ProgramOption {
+  id: string;
+  nombre: string;
+  nivel: string;
+}
+
 export function ProgramSelector({
   activeProgramaId,
   activeProgramaNombre,
   fixedProgramaId,
+  programs = [],
 }: {
   activeProgramaId: string | null;
   activeProgramaNombre?: string | null;
   fixedProgramaId?: string | null;
+  programs?: ProgramOption[];
 }) {
-  const [programs, setPrograms] = useState<{ id: string; nombre: string; nivel: string }[]>([]);
   const { isOpen } = useSidebar();
   const router = useRouter();
-  const [currentId, setCurrentId] = useState(activeProgramaId);
+  const [currentId, setCurrentId] = useState(fixedProgramaId || activeProgramaId);
   const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
-    if (fixedProgramaId) {
-      setCurrentId(fixedProgramaId);
-      return;
-    }
-
-    let cancelled = false;
-    const fetchProgramsAndState = async () => {
-      try {
-        const data = await getProgramsForActiveInstitution();
-        if (cancelled) return;
-        setPrograms(data);
-        if (!activeProgramaId) {
-          const current = await getActiveProgramaIdAction();
-          if (!cancelled && current) setCurrentId(current);
-        } else {
-          setCurrentId(activeProgramaId);
-        }
-      } catch {
-        // ignore transient fetch errors
-      }
-    };
-    fetchProgramsAndState();
-    return () => {
-      cancelled = true;
-    };
+    setCurrentId(fixedProgramaId || activeProgramaId);
   }, [fixedProgramaId, activeProgramaId]);
 
   const handleSelect = async (id: string) => {
