@@ -1,52 +1,78 @@
 FROM node:20-alpine AS base
+RUN apk add --no-cache libc6-compat openssl
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HUSKY=0
 
-# Install dependencies only when needed
+# 1. Dependencias de la aplicación (build)
 FROM base AS deps
-# Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
-RUN apk add --no-cache libc6-compat
 WORKDIR /app
-
-# Install dependencies based on the preferred package manager
 COPY package.json package-lock.json* ./
 RUN npm ci
 
-# Rebuild the source code only when needed
+# 2. Herramientas livianas de arranque (Prisma CLI + bootstrap MinIO/SuperAdmin)
+FROM base AS bootstrap-tools
+WORKDIR /opt/siace-tools
+RUN npm init -y >/dev/null 2>&1 \
+  && npm install --omit=dev --no-audit --no-fund \
+     prisma@7.8.0 \
+     pg@8.22.0 \
+     bcryptjs@3.0.3 \
+     @aws-sdk/client-s3@3.1079.0 \
+  && cat <<'EOF' > /opt/siace-tools/prisma.config.mjs
+import { defineConfig } from "prisma/config";
+
+export default defineConfig({
+  schema: "/app/prisma/schema.prisma",
+  migrations: {
+    path: "/app/prisma/migrations",
+  },
+  datasource: {
+    url: process.env.DATABASE_URL,
+  },
+});
+EOF
+
+# 3. Compilación de Next.js standalone + Prisma Client
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Next.js telemetry can be disabled during the build.
-ENV NEXT_TELEMETRY_DISABLED 1
+# Placeholders seguros SOLO para compilación (nunca se copian a la imagen final)
+ENV DATABASE_URL="postgresql://postgres:postgres@localhost:5432/siace_build?schema=public"
+ENV NEXTAUTH_SECRET="build-time-placeholder-secret-32-chars-min"
+ENV NEXTAUTH_URL="http://localhost:3000"
 
-# Generate prisma client before build
-RUN npx prisma generate
+RUN npx prisma generate && npm run build
 
-RUN npm run build
-
-# Production image, copy all the files and run next
+# 4. Imagen final de producción (zero-touch)
 FROM base AS runner
 WORKDIR /app
 
-ENV NODE_ENV production
-ENV NEXT_TELEMETRY_DISABLED 1
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+ENV CHECKPOINT_DISABLE=1
+ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/public ./public
-
-# Automatically leverage output traces to reduce image size
-# https://nextjs.org/docs/advanced-features/output-file-tracing
+COPY --from=bootstrap-tools --chown=nextjs:nodejs /opt/siace-tools /opt/siace-tools
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/docker-bootstrap.mjs ./scripts/docker-bootstrap.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/docker-entrypoint.sh ./scripts/docker-entrypoint.sh
+
+RUN chmod +x /app/scripts/docker-entrypoint.sh
 
 USER nextjs
 
 EXPOSE 3000
 
-ENV PORT 3000
-# set hostname to localhost
-ENV HOSTNAME "0.0.0.0"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
+  CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
 
-CMD ["node", "server.js"]
+ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]

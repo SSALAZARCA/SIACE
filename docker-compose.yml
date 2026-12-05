@@ -1,77 +1,108 @@
+# ==============================================================================
+# SIACE — Docker Compose Completo (Zero-Touch para Coolify v4)
+# ==============================================================================
+# Despliegue en Coolify sin pasos manuales:
+#   1. Conecta este repositorio en Coolify y elige Build Pack: "Docker Compose".
+#   2. Haz clic en "Deploy".
+#
+# Todo se configura automáticamente:
+#   - Coolify genera dominio HTTPS + proxy reverso (SERVICE_URL_SIACE_3000)
+#   - Coolify genera todas las contraseñas y secretos criptográficos únicos
+#   - Al arrancar, el contenedor aplica las migraciones Prisma (50 tablas)
+#   - Al arrancar, crea el bucket S3 ("siace-evidencias") en RustFS automáticamente
+#   - Al arrancar, crea el SuperAdmin inicial (admin@siace.edu.co) con la clave
+#     auto-generada visible en Coolify -> Environment Variables -> SERVICE_PASSWORD_ADMIN
+# ==============================================================================
+
 services:
-  siace-app:
+  siace:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL es requerido}
-      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:?NEXTAUTH_SECRET es requerido}
-      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3000}
-      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
-      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-}
-      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-}
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
-      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD es requerido}
+      - SERVICE_URL_SIACE_3000
+      - NEXTAUTH_URL=${SERVICE_URL_SIACE_3000:-http://localhost:3000}
+      - NEXTAUTH_SECRET=${SERVICE_PASSWORD_64_NEXTAUTH}
+      - ENCRYPTION_KEY=${SERVICE_PASSWORD_64_ENCRYPTION}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-siace_user}:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/${POSTGRES_DB:-siace_db}?schema=public
+      - REDIS_URL=redis://redis:6379
+      - REDIS_PASSWORD=${SERVICE_PASSWORD_REDIS}
+      - MINIO_ENDPOINT=http://s3:9000
+      - MINIO_ACCESS_KEY=${S3_ROOT_USER:-siace_s3}
+      - MINIO_SECRET_KEY=${SERVICE_PASSWORD_S3}
+      - MINIO_BUCKET=${MINIO_BUCKET:-siace-evidencias}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@siace.edu.co}
+      - ADMIN_PASSWORD=${SERVICE_PASSWORD_ADMIN}
+      - ADMIN_FORCE_RESET=${ADMIN_FORCE_RESET:-false}
+      - GOOGLE_GENAI_API_KEY=${GOOGLE_GENAI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      s3:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 5s
-      retries: 3
+      start_period: 60s
+      retries: 5
 
   postgres:
     image: postgres:15-alpine
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-siace_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es requerido}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
       POSTGRES_DB: ${POSTGRES_DB:-siace_db}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-siace_user} -d ${POSTGRES_DB:-siace_db}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-siace_user} -d $${POSTGRES_DB:-siace_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\""]
+    environment:
+      REDISCLI_AUTH: ${SERVICE_PASSWORD_REDIS}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  s3:
+    image: rustfs/rustfs:latest
+    command: ["/data"]
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_USER:?MINIO_USER es requerido}
-      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?MINIO_PASSWORD es requerido}
+      RUSTFS_ACCESS_KEY: ${S3_ROOT_USER:-siace_s3}
+      RUSTFS_SECRET_KEY: ${SERVICE_PASSWORD_S3}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_VOLUMES: "/data"
     volumes:
-      - minio_data:/data
-
-  redis:
-    image: redis:alpine
-    restart: unless-stopped
-    command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD es requerido}
-    ports:
-      - "127.0.0.1:6379:6379"
-    volumes:
-      - redis_data:/data
+      - s3_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
-      interval: 10s
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]
+      interval: 15s
       timeout: 5s
+      start_period: 15s
       retries: 5
 
 volumes:
   postgres_data:
-  minio_data:
   redis_data:
+  s3_data:
