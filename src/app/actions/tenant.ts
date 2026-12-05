@@ -47,3 +47,75 @@ export async function getActiveProgramaIdAction() {
   const cookieStore = cookies();
   return cookieStore.get("activeProgramaId")?.value || null;
 }
+
+export interface ShellContextData {
+  institucion: {
+    id: string;
+    nombre: string;
+    tipologia: string | null;
+  } | null;
+  activeProgramaId: string | null;
+  activeProgramaNombre: string | null;
+  unreadNotifications: number;
+  recentNotifications: {
+    id: string;
+    asunto: string;
+    mensaje: string;
+    leida: boolean;
+    fecha: string;
+    urlDestino: string | null;
+  }[];
+}
+
+export async function getActiveShellContextAction(): Promise<ShellContextData> {
+  const session = await requireSession();
+  const cookieStore = cookies();
+  const institucionId = await getActiveInstitucionId();
+  const activeProgramaId =
+    session.user.programaId || cookieStore.get("activeProgramaId")?.value || null;
+
+  const [institucion, programa, unreadNotifications, recentRaw] = await Promise.all([
+    institucionId
+      ? prisma.institucion.findUnique({
+          where: { id: institucionId },
+          select: { id: true, nombre: true, tipologia: true },
+        })
+      : Promise.resolve(null),
+    activeProgramaId
+      ? prisma.programaEducativo.findFirst({
+          where: {
+            id: activeProgramaId,
+            ...(institucionId ? { unidad: { institucionId } } : {}),
+          },
+          select: { id: true, nombre: true },
+        })
+      : Promise.resolve(null),
+    prisma.notificacion.count({
+      where: { userId: session.user.id, leida: false },
+    }),
+    prisma.notificacion.findMany({
+      where: { userId: session.user.id },
+      orderBy: { fecha: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        asunto: true,
+        mensaje: true,
+        leida: true,
+        fecha: true,
+        urlDestino: true,
+      },
+    }),
+  ]);
+
+  return {
+    institucion,
+    activeProgramaId: programa?.id || activeProgramaId,
+    activeProgramaNombre: programa?.nombre || null,
+    unreadNotifications,
+    recentNotifications: recentRaw.map((n) => ({
+      ...n,
+      fecha: n.fecha.toISOString(),
+    })),
+  };
+}

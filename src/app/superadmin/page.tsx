@@ -1,107 +1,230 @@
-import { Building2, CreditCard, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CreditCard,
+  Crown,
+  GraduationCap,
+  Plug,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { OnboardingChecklist, type ChecklistStep } from "@/components/onboarding-checklist";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default async function SuperAdminDashboard() {
   const session = await getServerSession(authOptions);
-  
+
   if (!session || session.user.role !== "SuperAdmin") {
     redirect("/dashboard");
   }
 
-  // Fetch some summary stats
-  const totalInstituciones = await prisma.institucion.count();
-  const totalPlanes = await prisma.plan.count();
-  const totalUsuarios = await prisma.user.count();
+  const [
+    totalInstituciones,
+    institucionesActivas,
+    totalProgramas,
+    totalPlanes,
+    suscripcionesActivas,
+    totalUsuarios,
+    integracionesActivas,
+  ] = await Promise.all([
+    prisma.institucion.count(),
+    prisma.institucion.count({ where: { estado: "Activo" } }),
+    prisma.programaEducativo.count(),
+    prisma.plan.count(),
+    prisma.suscripcion.count({ where: { estado: "Activo" } }),
+    prisma.user.count(),
+    prisma.configuracionIntegracion.count({ where: { activa: true } }),
+  ]);
+
+  const checklistSteps: ChecklistStep[] = [
+    {
+      id: "sa-inst",
+      title: "Crear primera IES o Institución Universitaria",
+      description: "Registra tipología, dominio de correo oficial y código de invitación único.",
+      href: "/superadmin/instituciones",
+      completed: totalInstituciones > 0,
+      ctaLabel: "Instituciones",
+    },
+    {
+      id: "sa-planes",
+      title: "Configurar planes comerciales SaaS",
+      description: "Define los planes de suscripción y límites de usuarios mostrados en la landing.",
+      href: "/superadmin/planes",
+      completed: totalPlanes > 0,
+      ctaLabel: "Planes",
+    },
+    {
+      id: "sa-subs",
+      title: "Activar suscripciones institucionales",
+      description: "Vincula cada universidad cliente a su plan y vigencia de servicio.",
+      href: "/superadmin/suscripciones",
+      completed: suscripcionesActivas > 0,
+      ctaLabel: "Suscripciones",
+    },
+    {
+      id: "sa-users",
+      title: "Crear administradores por universidad",
+      description: "Asigna el Administrador General de cada IES/IU para que opere su entorno aislado.",
+      href: "/superadmin/usuarios",
+      completed: totalUsuarios > 1,
+      ctaLabel: "Usuarios",
+    },
+  ];
+
+  const stats = [
+    {
+      label: "Instituciones (IES / IU)",
+      value: totalInstituciones,
+      sub: `${institucionesActivas} activas · ${totalProgramas} programas`,
+      icon: Building2,
+      accent: "text-blue-600 dark:text-blue-400 bg-blue-500/10",
+    },
+    {
+      label: "Planes y Suscripciones",
+      value: totalPlanes,
+      sub: `${suscripcionesActivas} suscripciones vigentes`,
+      icon: CreditCard,
+      accent: "text-violet-600 dark:text-violet-400 bg-violet-500/10",
+    },
+    {
+      label: "Usuarios Globales",
+      value: totalUsuarios,
+      sub: `${integracionesActivas} integraciones API activas`,
+      icon: Users,
+      accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
+    },
+  ];
+
+  const modules = [
+    {
+      title: "Gestión de Universidades (IES / IU)",
+      description:
+        "Crea, edita o suspende instituciones inquilinas, genera códigos de invitación y entra en modo suplantación segura.",
+      href: "/superadmin/instituciones",
+      icon: Building2,
+      accent: "text-blue-600 dark:text-blue-400 bg-blue-500/10",
+    },
+    {
+      title: "Usuarios de Plataforma",
+      description:
+        "Administra cuentas globales y administradores por universidad, suspende accesos o genera contraseñas temporales.",
+      href: "/superadmin/usuarios",
+      icon: Users,
+      accent: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10",
+    },
+    {
+      title: "Planes y Precios",
+      description:
+        "Configura los planes de suscripción y límites que se publican automáticamente en la página principal.",
+      href: "/superadmin/planes",
+      icon: CreditCard,
+      accent: "text-violet-600 dark:text-violet-400 bg-violet-500/10",
+    },
+    {
+      title: "Suscripciones y Cobros",
+      description:
+        "Supervisa la vigencia, renovaciones y estado de licenciamiento de las universidades clientes.",
+      href: "/superadmin/suscripciones",
+      icon: Crown,
+      accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
+    },
+    {
+      title: "Integraciones y APIs",
+      description:
+        "Gestiona llaves cifradas con AES-256-GCM para pasarelas de pago, correo y servicios externos.",
+      href: "/superadmin/integraciones",
+      icon: Plug,
+      accent: "text-amber-600 dark:text-amber-400 bg-amber-500/10",
+    },
+    {
+      title: "Guías y Centro de Ayuda",
+      description:
+        "Consulta la arquitectura multi-tenant, guías de administración y relanza la visita guiada.",
+      href: "/ayuda",
+      icon: GraduationCap,
+      accent: "text-rose-600 dark:text-rose-400 bg-rose-500/10",
+    },
+  ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b pb-5">
+        <div>
+          <Badge variant="secondary" className="mb-2 gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+            Consola Global Multi-Tenant
+          </Badge>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
+            Panel de Control SuperAdmin
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Administra Universidades, Instituciones Universitarias, licenciamiento y operación global de SIAC-ES.
+          </p>
+        </div>
+
+        <Button asChild size="sm" className="gap-1.5 w-fit">
+          <Link href="/superadmin/instituciones">
+            <Building2 className="h-4 w-4" />
+            Nueva Institución IES/IU
+          </Link>
+        </Button>
+      </div>
+
+      <OnboardingChecklist
+        title="Puesta en marcha de la plataforma SaaS"
+        subtitle="Completa estos 4 pasos para dejar operando tu ecosistema Multi-IES/IU."
+        steps={checklistSteps}
+      />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        {stats.map((stat) => (
+          <Card key={stat.label} className="border-border/80 bg-card shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">{stat.label}</CardTitle>
+              <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${stat.accent}`}>
+                <stat.icon className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-extrabold text-foreground">{stat.value}</div>
+              <p className="mt-1 text-xs text-muted-foreground">{stat.sub}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
       <div>
-        <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">Panel de Control: Dueño del SaaS</h1>
-        <p className="text-muted-foreground mt-2 text-lg">
-          Vista general del sistema, instituciones, planes y cobros.
-        </p>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="border-blue-200 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 bg-blue-50/50 rounded-t-xl">
-            <CardTitle className="text-sm font-bold text-blue-900">Universidades Activas</CardTitle>
-            <Building2 className="h-5 w-5 text-blue-600" />
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-black text-slate-800">{totalInstituciones}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-purple-200 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 bg-purple-50/50 rounded-t-xl">
-            <CardTitle className="text-sm font-bold text-purple-900">Planes Configurados</CardTitle>
-            <CreditCard className="h-5 w-5 text-purple-600" />
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-black text-slate-800">{totalPlanes}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-emerald-200 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 bg-emerald-50/50 rounded-t-xl">
-            <CardTitle className="text-sm font-bold text-emerald-900">Usuarios Totales (Global)</CardTitle>
-            <Users className="h-5 w-5 text-emerald-600" />
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="text-4xl font-black text-slate-800">{totalUsuarios}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <h2 className="text-2xl font-bold mt-10 mb-4 border-b pb-2">Módulos de Gestión Central</h2>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Link href="/superadmin/instituciones" className="group">
-          <Card className="h-full transition-all border-slate-200 hover:border-blue-500 hover:shadow-lg">
-            <CardHeader>
-              <CardTitle className="group-hover:text-blue-600 transition-colors">Gestión de Universidades</CardTitle>
-              <CardDescription>Crear, editar o suspender instituciones inquilinas. Entrar a cada universidad.</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/superadmin/planes" className="group">
-          <Card className="h-full transition-all border-slate-200 hover:border-purple-500 hover:shadow-lg">
-            <CardHeader>
-              <CardTitle className="group-hover:text-purple-600 transition-colors">Planes y Precios</CardTitle>
-              <CardDescription>Configurar los planes de suscripción (ej. Básico, Premium) que se muestran en la Landing Page.</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/superadmin/suscripciones" className="group">
-          <Card className="h-full transition-all border-slate-200 hover:border-emerald-500 hover:shadow-lg">
-            <CardHeader>
-              <CardTitle className="group-hover:text-emerald-600 transition-colors">Control de Cobros</CardTitle>
-              <CardDescription>Ver facturación y estado de pagos de las universidades clientes.</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/superadmin/usuarios" className="group">
-          <Card className="h-full transition-all border-slate-200 hover:border-blue-500 hover:shadow-lg">
-            <CardHeader>
-              <CardTitle className="group-hover:text-blue-600 transition-colors">Usuarios de Plataforma</CardTitle>
-              <CardDescription>Administrar cuentas con roles globales (otros dueños o soporte técnico).</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/superadmin/integraciones" className="group">
-          <Card className="h-full transition-all border-slate-200 hover:border-orange-500 hover:shadow-lg">
-            <CardHeader>
-              <CardTitle className="group-hover:text-orange-600 transition-colors">APIs y Automatización</CardTitle>
-              <CardDescription>Configurar pasarelas de pago (Stripe) y servicios externos del SaaS.</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
+        <h2 className="text-lg font-bold text-foreground mb-3">Módulos de Gestión Central</h2>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {modules.map((mod) => (
+            <Link key={mod.href} href={mod.href} className="group block">
+              <Card className="h-full border-border/80 bg-card transition-all duration-150 hover:border-primary/50 hover:shadow-md">
+                <CardHeader>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${mod.accent}`}>
+                      <mod.icon className="h-5 w-5" />
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
+                  </div>
+                  <CardTitle className="text-base group-hover:text-primary transition-colors">
+                    {mod.title}
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed">
+                    {mod.description}
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   );
