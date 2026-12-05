@@ -1,0 +1,1119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ------------------------------------
+// Modelos para Auth.js (NextAuth)
+// ------------------------------------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password            String?
+  role                String?   @default("Invitado")
+  activo              Boolean   @default(true)
+  debeCambiarPassword Boolean   @default(false)
+  accounts            Account[]
+  sessions            Session[]
+
+  // Perfil extendido
+  nombre                 String?
+  apellido               String?
+  descripcion            String?
+  asignaturasCalificadoCsv String?
+
+  // Tenancy Relations
+  institucionId String?
+  institucion   Institucion?          @relation(fields: [institucionId], references: [id])
+  unidadId      String?
+  unidad        UnidadOrganizacional? @relation(fields: [unidadId], references: [id])
+  programaId    String?
+  programa      ProgramaEducativo?    @relation(fields: [programaId], references: [id])
+  procesosAdministrativos ProcesoAdministrativo[]
+  notificaciones          Notificacion[]
+  evidencias              Evidencia[]            @relation("EvidenciaCreador")
+  planesMejoramiento      PlanMejoramiento[]     @relation("PlanResponsable")
+  tareasMejoramiento      TareaMejoramiento[]    @relation("TareaResponsable")
+  documentos              DocumentoGestion[]     @relation("DocAutor")
+}
+
+model UnidadOrganizacional {
+  id                 String   @id @default(cuid())
+  codigo             String   @unique @default(cuid()) // auto-generate if not provided
+  nombre             String
+  tipo               String // Ej: "Facultad", "Departamento", "Centro"
+  descripcion        String?
+  mision             String?
+  vision             String?
+  naturalezaJuridica String?
+  tipologia          String?
+  institucionId      String?
+  institucion        Institucion? @relation(fields: [institucionId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users      User[]
+  proyectos  ProyectoInvestigacion[]
+  recursos   RecursoUnidad[]
+  programas ProgramaEducativo[]
+  docentes  Docente[]
+  procesosAdministrativos ProcesoAdministrativo[]
+}
+
+model ProgramaEducativo {
+  id            String   @id @default(cuid())
+  codigoSnies   String?  @unique
+  nombre        String
+  nivel         String // Ej: "Pregrado", "Especialización", "Maestría"
+  descripcion   String?
+  perfilEgreso  String?
+  justificacion String?
+  normatividad  String?
+  estatus       String?  @default("Activo")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  unidadId             String
+  unidad               UnidadOrganizacional @relation(fields: [unidadId], references: [id])
+  users                User[]
+  recursosFisicos      RecursoFisico[]
+  recursosTecnologicos RecursoTecnologico[]
+  gruposInvestigacion  GrupoInvestigacion[]
+  cohortes             Cohorte[]
+  estudiantes          Estudiante[]
+  aulas                Aula[]
+  evidencias           Evidencia[]
+  documentos           DocumentoGestion[]
+  visitasEvaluacion    VisitaEvaluacion[]
+  resultadosAprendizaje ResultadoAprendizaje[]
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ------------------------------------
+// Modelo de Ejemplo para SIACE (Proyecto Extensión)
+// ------------------------------------
+
+model ProyectoExtension {
+  id                         String    @id @default(cuid())
+  ano                        Int?
+  semestre                   Int?
+  codigoUnidadOrganizacional String?
+  codigoProyecto             String
+  nombreProyecto             String
+  descripcionProyecto        String?   @db.Text
+  valorProyecto              Float?
+  idAreaExtension            String?
+  fechaInicio                DateTime?
+  fechaFinal                 DateTime?
+  horasDedicacion            Int?         // Horas de dedicación académica efectiva
+  horasSemanales             Int?         // Horas semanales efectivas
+  numeroBeneficiarios        Int?         // Número de beneficiarios externos impactados
+  estado                     String?      @default("Activo") // "Activo", "Finalizado", "Cancelado"
+  nombreContacto             String?
+  apellidoContacto           String?
+  telefonoContacto           String?
+  emailContacto              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+  @@index([estado])
+}
+
+// ------------------------------------
+// MÓDULOS DE DOCENCIA
+// ------------------------------------
+
+model RecursoFisico {
+  id         String             @id @default(cuid())
+  nombre     String
+  tipo       String
+  ubicacion  String?
+  estado     String?
+  capacidad  Int?
+  programaId String?
+  programa   ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model RecursoTecnologico {
+  id             String             @id @default(cuid())
+  nombre         String
+  tipo           String
+  descripcion    String?
+  disponibilidad String?
+  licencia       String?
+  programaId     String?
+  programa       ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model Docente {
+  id                   String                @id @default(cuid())
+  nombre               String
+  identificacion       String
+  tipoContrato         String?
+  escalafon            String?
+  categoriaMinciencias String?               // "Senior", "Asociado", "Junior", "Emérito", "En Formación", "Sin Categoría"
+  cvlacUrl             String?               // URL perfil público CvLAC
+  codigoOrcid          String?               // Identificador ORCID (e.g. 0000-0002-1825-0097)
+  nivelFormacion       String?               // "Doctorado", "Maestría", "Especialización", "Profesional"
+  unidadId             String?
+  unidad               UnidadOrganizacional? @relation(fields: [unidadId], references: [id])
+  gruposLiderados      GrupoInvestigacion[]  @relation("DocenteGrupoLider")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  institucionId        String?
+  institucion          Institucion?          @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+  @@index([unidadId])
+  @@index([categoriaMinciencias])
+}
+
+model Aula {
+  id        String   @id @default(cuid())
+  nombre    String
+  capacidad Int
+  tipo      String
+  programaId String?
+  programa ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  cohorteId String?
+  cohorte   Cohorte? @relation(fields: [cohorteId], references: [id])
+  createdAt DateTime @default(now())
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model Cohorte {
+  id         String   @id @default(cuid())
+  nombre     String
+  programaId String
+  programa   ProgramaEducativo @relation(fields: [programaId], references: [id])
+  estudiantes Estudiante[]
+  aulas      Aula[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model Estudiante {
+  id             String             @id @default(cuid())
+  nombre         String
+  identificacion String
+  email          String?
+  estado         String?            @default("Activo") // "Activo", "Desertor", "Graduado", "Retirado", "Inactivo"
+  semestre       Int?               @default(1)
+  cohorteId      String?
+  cohorte        Cohorte?           @relation(fields: [cohorteId], references: [id])
+  programaId     String?
+  programa       ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  institucionId  String?
+  institucion    Institucion?       @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+  @@index([cohorteId])
+  @@index([programaId])
+  @@index([estado])
+}
+
+// ------------------------------------
+// RESULTADOS DE APRENDIZAJE (DECRETO 1330 DE 2019)
+// ------------------------------------
+
+model ResultadoAprendizaje {
+  id             String               @id @default(cuid())
+  codigo         String               // Ej: "RAP-01", "RAP-IS-01"
+  descripcion    String               @db.Text
+  categoria      String?              // "Saber", "Saber Hacer", "Saber Ser", "Genérico", "Específico"
+  nivelEsperado  String?              // "Inicial", "Intermedio", "Avanzado"
+  programaId     String
+  programa       ProgramaEducativo    @relation(fields: [programaId], references: [id], onDelete: Cascade)
+
+  // Matriz de tributación curricular con asignaturas
+  tributaciones  MatrizTributacionRAP[]
+
+  institucionId  String?
+  institucion    Institucion?         @relation(fields: [institucionId], references: [id])
+
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@unique([programaId, codigo])
+  @@index([institucionId])
+  @@index([programaId])
+}
+
+model MatrizTributacionRAP {
+  id                  String               @id @default(cuid())
+  rapId               String
+  rap                 ResultadoAprendizaje @relation(fields: [rapId], references: [id], onDelete: Cascade)
+  asignaturaId        String
+  asignatura          Asignatura           @relation(fields: [asignaturaId], references: [id], onDelete: Cascade)
+  nivelAporte         String               // "Introductorio", "Medio", "Avanzado", "I", "M", "A"
+  ponderacion         Float?               // Porcentaje de contribución (0 - 100)
+  actividadEvaluacion String?              @db.Text // Ej: "Rúbrica de Proyecto Final", "Examen Práctico", "Taller Clínico"
+  criterioEvaluacion  String?              @db.Text // Criterio o estándar de logro evaluado
+
+  institucionId       String?
+  institucion         Institucion?         @relation(fields: [institucionId], references: [id])
+
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([rapId, asignaturaId])
+  @@index([institucionId])
+  @@index([rapId])
+  @@index([asignaturaId])
+}
+
+// ------------------------------------
+// MÓDULOS DE INVESTIGACIÓN
+// ------------------------------------
+
+model GrupoInvestigacion {
+  id                      String             @id @default(cuid())
+  nombre                  String
+  director                String
+  categoria               String?
+  codigoMinciencias       String?
+  categoriaMinciencias    String?            // "A1", "A", "B", "C", "Reconocido", "No Reconocido"
+  convocatoriaMinciencias String?            // Ej: "Convocatoria 894 de 2021", "Convocatoria 957 de 2024"
+  lineaInvestigacion      String?
+  programaId              String?
+  programa                ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  liderDocenteId          String?
+  liderDocente            Docente?           @relation("DocenteGrupoLider", fields: [liderDocenteId], references: [id])
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  institucionId           String?
+  institucion             Institucion?       @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+  @@index([programaId])
+  @@index([categoriaMinciencias])
+}
+
+model ProyectoInvestigacion {
+  id                    String    @id @default(cuid())
+  nombre                String
+  investigadorPrincipal String
+  presupuesto           Float?
+  fechaInicio           DateTime?
+  fechaFin              DateTime?
+  estado                String?
+  unidadId              String?
+  unidad                UnidadOrganizacional? @relation(fields: [unidadId], references: [id])
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model RecursoUnidad {
+  id          String    @id @default(cuid())
+  nombre      String
+  tipo        String    // Ej: "Laboratorio", "Equipo", "Software", "Presupuesto"
+  descripcion String?   @db.Text
+  cantidad    Int       @default(1)
+  estado      String    @default("Disponible") // Disponible, En Uso, Mantenimiento
+  unidadId    String
+  unidad      UnidadOrganizacional @relation(fields: [unidadId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+// ------------------------------------
+// MÓDULOS DE BIENESTAR
+// ------------------------------------
+
+model ActividadBienestar {
+  id          String    @id @default(cuid())
+  nombre      String
+  tipo        String
+  fecha       DateTime?
+  lugar       String?
+  responsable String?
+  presupuesto Float?
+  asistentes  Int?      @default(0)
+  completada  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model ServicioBienestar {
+  id          String   @id @default(cuid())
+  nombre      String
+  tipo        String
+  descripcion String?
+  horario     String?
+  createdAt   DateTime @default(now())
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+// ------------------------------------
+// MÓDULOS DE INTERNACIONALIZACIÓN
+// ------------------------------------
+
+model ConvenioInternacional {
+  id          String    @id @default(cuid())
+  institucion String
+  pais        String
+  tipo        String
+  fechaInicio DateTime?
+  fechaFin    DateTime?
+  estado      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  institucionId         String?
+  institucionPropia     Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model Movilidad {
+  id                 String    @id @default(cuid())
+  participante       String
+  rol                String
+  tipoMovilidad      String
+  institucionDestino String
+  paisDestino        String
+  fechaInicio        DateTime?
+  fechaFin           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+// ------------------------------------
+// PAPMI (Decreto 1295/2024 Art. 23)
+// ------------------------------------
+
+model PAPMI {
+  id                  String   @id @default(cuid())
+  cicloId             String
+  ciclo               CicloEvaluacion @relation(fields: [cicloId], references: [id])
+  hallazgoId          String?
+  hallazgo            Hallazgo? @relation(fields: [hallazgoId], references: [id])
+  meta                String   @db.Text
+  tipoMeta            String   // Cualitativa, Cuantitativa
+  accion              String   @db.Text
+  responsable         String
+  fuenteRecursos      String?
+  cronograma          String?
+  indicadorSeguimiento String?
+  periodicidad        String?  // Mensual, Trimestral, Semestral, Anual
+  estado              String   @default("Pendiente") // Pendiente, EnCurso, Completado, Cancelado
+  fechaInicio         DateTime?
+  fechaFin            DateTime?
+  institucionId       String
+  institucion         Institucion @relation(fields: [institucionId], references: [id])
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([cicloId])
+  @@index([hallazgoId])
+  @@index([estado])
+}
+
+// ------------------------------------
+// EVALUACIÓN EXTERNA
+// ------------------------------------
+
+model EvaluadorExterno {
+  id                String   @id @default(cuid())
+  nombre            String
+  email             String
+  especialidad      String?
+  institucionOrigen String?
+  estado            String   @default("Pendiente") // Pendiente, Aceptado, Rechazado, Activo
+  institucionId     String
+  institucion       Institucion @relation(fields: [institucionId], references: [id])
+  visitas           VisitaEvaluacion[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([estado])
+}
+
+model VisitaEvaluacion {
+  id                String   @id @default(cuid())
+  evaluadorId       String
+  evaluador         EvaluadorExterno @relation(fields: [evaluadorId], references: [id])
+  cicloId           String
+  ciclo             CicloEvaluacion @relation(fields: [cicloId], references: [id])
+  programaId        String?
+  programa          ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  fechaInicio       DateTime
+  fechaFin          DateTime?
+  hallazgos         String?  @db.Text
+  recomendaciones   String?  @db.Text
+  informe           String?  @db.Text
+  estado            String   @default("Programada") // Programada, EnCurso, Finalizada
+  institucionId     String
+  institucion       Institucion @relation(fields: [institucionId], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([evaluadorId])
+  @@index([cicloId])
+  @@index([estado])
+}
+
+// ------------------------------------
+// FORMULARIOS SNIES (GENÉRICO PARA AGILIDAD)
+// ------------------------------------
+
+model FormularioSnies {
+  id        String   @id @default(cuid())
+  tipo      String // Ej: "InformacionInstitucional", "InformacionFinanciera"
+  subtipo   String? // Ej: "UnidadOrganizacional", "ComplementariaIES"
+  datos     Json // Almacena toda la carga útil del formulario
+  periodo   String? // Ej: "2024-1"
+  estado    String?  @default("Borrador")
+  creadoPor String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+  
+model AuditLog {  
+  id        String   @id @default(cuid())  
+  userId    String?  
+  action    String  
+  resource  String  
+  details   String?  
+  createdAt DateTime @default(now())  
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+} 
+
+// ------------------------------------
+// MÓDULOS SaaS Y MULTI-TENANCY
+// ------------------------------------
+
+model Institucion {
+  id               String   @id @default(cuid())
+  nombre           String
+  nit              String?
+  tipologia        String   @default("Universidad") // "Universidad" | "Institución Universitaria" | "Institución Tecnológica" | "Institución Técnica Profesional"
+  codigoSniesIes   String?
+  dominioCorreo    String?  @unique // Ej: "unorte.edu.co" para vinculación automática de registros
+  codigoInvitacion String?  @unique // Código único para registro aislado de usuarios en esta IES/IU
+  contacto         String?
+  estado           String?  @default("Activo")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  unidades             UnidadOrganizacional[]
+  usuarios             User[]
+  suscripciones        Suscripcion[]
+  ciclos               CicloEvaluacion[]
+  instrumentos         InstrumentoEvaluacion[]
+  evidencias           Evidencia[]
+  hallazgos            Hallazgo[]
+  planesMejoramiento   PlanMejoramiento[]
+  modelosCalidad       ModeloCalidad[]
+  documentos           DocumentoGestion[]
+  respuestas           RespuestaEvaluacion[]
+
+  // Inverse relations for newly added tenancy fields
+  programas                ProgramaEducativo[]
+  proyectosExtension       ProyectoExtension[]
+  recursosFisicos          RecursoFisico[]
+  recursosTecnologicos     RecursoTecnologico[]
+  docentes                 Docente[]
+  aulas                    Aula[]
+  cohortes                 Cohorte[]
+  estudiantes              Estudiante[]
+  gruposInvestigacion      GrupoInvestigacion[]
+  proyectosInvestigacion   ProyectoInvestigacion[]
+  recursosUnidad           RecursoUnidad[]
+  actividadesBienestar     ActividadBienestar[]
+  serviciosBienestar       ServicioBienestar[]
+  conveniosInternacionales ConvenioInternacional[]
+  movilidades              Movilidad[]
+  formulariosSnies         FormularioSnies[]
+  auditLogs                AuditLog[]
+  procesosAdministrativos  ProcesoAdministrativo[]
+  notificaciones           Notificacion[]
+  indicadores              Indicador[]
+  papsi                    PAPMI[]
+  evaluadoresExternos      EvaluadorExterno[]
+  visitasEvaluacion        VisitaEvaluacion[]
+  // Horarios
+  asignaturas              Asignatura[]
+  disponibilidadesDocente  DisponibilidadDocente[]
+  disponibilidadesEspacio  DisponibilidadEspacio[]
+  horarios                 Horario[]
+  asignacionesDocente      AsignacionDocente[]
+  // Decreto 1330 RAPs
+  resultadosAprendizaje    ResultadoAprendizaje[]
+  tributacionesRAP         MatrizTributacionRAP[]
+}
+
+model Plan {
+  id              String   @id @default(cuid())
+  nombre          String
+  descripcion     String?  @db.Text
+  precio          Float
+  maxUsuarios     Int?     // null means unlimited
+  caracteristicas Json?    // Array of features
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  suscripciones Suscripcion[]
+}
+
+model Suscripcion {
+  id            String   @id @default(cuid())
+  institucionId String
+  institucion   Institucion @relation(fields: [institucionId], references: [id])
+  planId        String
+  plan          Plan        @relation(fields: [planId], references: [id])
+  fechaInicio   DateTime
+  fechaFin      DateTime?
+  estado        String     @default("Activo") // Activo, Vencido, Cancelado
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model ConfiguracionIntegracion {
+  id         String   @id @default(cuid())
+  proveedor  String   // Ej: "Stripe", "SendGrid", "Zapier"
+  apiKey     String?  @db.Text
+  webhookUrl String?  @db.Text
+  activa     Boolean  @default(true)
+  metadata   Json?    // Any extra config
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ------------------------------------
+// PROCESOS ADMINISTRATIVOS Y GESTIÓN
+// ------------------------------------
+
+model ProcesoAdministrativo {
+  id            String    @id @default(cuid())
+  titulo        String
+  descripcion   String?   @db.Text
+  estado        String    @default("Pendiente") // Pendiente, En Revisión, Aprobado
+  prioridad     String    @default("Media")
+  tipo          String?
+  fechaLimite   DateTime?
+  
+  responsableId String?
+  responsable   User?     @relation(fields: [responsableId], references: [id])
+  
+  unidadId      String
+  unidad        UnidadOrganizacional @relation(fields: [unidadId], references: [id])
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+model Notificacion {
+  id          String   @id @default(cuid())
+  asunto      String
+  mensaje     String   @db.Text
+  fecha       DateTime @default(now())
+  leida       Boolean  @default(false)
+  urlDestino  String?  
+  
+  // Relación obligatoria: La notificación pertenece a un único usuario
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+  @@index([institucionId])
+}
+
+// ------------------------------------
+// MÓDULOS DE EVALUACIÓN Y AUTOEVALUACIÓN
+// ------------------------------------
+
+model CicloEvaluacion {
+  id             String   @id @default(cuid())
+  nombre         String
+  tipo           String   // Autoevaluacion, Heteroevaluacion
+  fechaInicio    DateTime
+  fechaFin       DateTime
+  estado         String   @default("Programado") // Programado, EnCurso, Cerrado
+  institucionId  String
+  institucion    Institucion @relation(fields: [institucionId], references: [id])
+
+  respuestas     RespuestaEvaluacion[]
+  evidencias     Evidencia[]
+  hallazgos      Hallazgo[]
+  papsi          PAPMI[]
+  visitasEvaluacion VisitaEvaluacion[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([tipo])
+  @@index([estado])
+}
+
+model InstrumentoEvaluacion {
+  id                String   @id @default(cuid())
+  nombre            String
+  tipo              String   // Encuesta, Rubrica, ListaCotejo
+  descripcion       String?
+  factorRef         String?
+  caracteristicaRef String?
+  funcionSustantiva String?
+  institucionId     String
+  institucion       Institucion @relation(fields: [institucionId], references: [id])
+
+  respuestas        RespuestaEvaluacion[]
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([tipo])
+}
+
+model RespuestaEvaluacion {
+  id             String   @id @default(cuid())
+  instrumentoId  String
+  instrumento    InstrumentoEvaluacion @relation(fields: [instrumentoId], references: [id])
+  cicloId        String
+  ciclo          CicloEvaluacion @relation(fields: [cicloId], references: [id])
+  respondentId   String
+  puntaje        Float?
+  comentarios    String?  @db.Text
+  fechaRespuesta DateTime
+  institucionId  String
+  institucion    Institucion @relation(fields: [institucionId], references: [id])
+
+  createdAt      DateTime @default(now())
+
+  @@index([instrumentoId])
+  @@index([cicloId])
+  @@index([institucionId])
+}
+
+model Evidencia {
+  id               String   @id @default(cuid())
+  titulo           String
+  descripcion      String?  @db.Text
+  tipo             String   // Documento, Imagen, Video, Otro
+  url              String
+  funcionSustantiva String?
+  indicadorRef     String?
+  cicloId          String?
+  ciclo            CicloEvaluacion? @relation(fields: [cicloId], references: [id])
+  programaId       String?
+  programa         ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  creadoPor        String
+  autor            User     @relation("EvidenciaCreador", fields: [creadoPor], references: [id])
+  institucionId    String
+  institucion      Institucion @relation(fields: [institucionId], references: [id])
+
+  tareasVinculadas TareaMejoramiento[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([cicloId])
+  @@index([programaId])
+  @@index([creadoPor])
+  @@index([indicadorRef])
+}
+
+model Hallazgo {
+  id               String   @id @default(cuid())
+  titulo           String
+  descripcion      String?  @db.Text
+  tipo             String   // Fortaleza, Debilidad, Oportunidad, Amenaza
+  funcionSustantiva String?
+  cicloId          String
+  ciclo            CicloEvaluacion @relation(fields: [cicloId], references: [id])
+  indicadorRef     String?
+  institucionId    String
+  institucion      Institucion @relation(fields: [institucionId], references: [id])
+
+  planesMejoramiento PlanMejoramiento[]
+  papsi              PAPMI[]
+
+  createdAt        DateTime @default(now())
+
+  @@index([institucionId])
+  @@index([cicloId])
+  @@index([tipo])
+}
+
+model PlanMejoramiento {
+  id               String   @id @default(cuid())
+  titulo           String
+  descripcion      String?  @db.Text
+  estado           String   @default("Programado") // Programado, EnCurso, Completado
+  prioridad        String   @default("Media")      // Alta, Media, Baja
+  fechaInicio      DateTime?
+  fechaFin         DateTime?
+  hallazgoId       String?
+  hallazgo         Hallazgo? @relation(fields: [hallazgoId], references: [id])
+  funcionSustantiva String?
+  responsableId    String
+  responsable      User     @relation("PlanResponsable", fields: [responsableId], references: [id])
+  institucionId    String
+  institucion      Institucion @relation(fields: [institucionId], references: [id])
+
+  tareas           TareaMejoramiento[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([hallazgoId])
+  @@index([responsableId])
+  @@index([estado])
+}
+
+model TareaMejoramiento {
+  id               String   @id @default(cuid())
+  titulo           String
+  descripcion      String?  @db.Text
+  estado           String   @default("Pendiente") // Pendiente, EnProgreso, Completada
+  fechaLimite      DateTime?
+  planId           String
+  plan             PlanMejoramiento @relation(fields: [planId], references: [id])
+  responsableId    String
+  responsable      User     @relation("TareaResponsable", fields: [responsableId], references: [id])
+  evidenciaId      String?
+  evidencia        Evidencia? @relation(fields: [evidenciaId], references: [id])
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([planId])
+  @@index([responsableId])
+  @@index([evidenciaId])
+  @@index([estado])
+}
+
+// ------------------------------------
+// MODELO DE CALIDAD
+// ------------------------------------
+
+model ModeloCalidad {
+  id             String   @id @default(cuid())
+  nombre         String
+  descripcion    String?
+  institucionId  String
+  institucion    Institucion @relation(fields: [institucionId], references: [id])
+
+  factores       Factor[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([institucionId])
+}
+
+model Factor {
+  id               String   @id @default(cuid())
+  nombre           String
+  descripcion      String?
+  peso             Float    // porcentaje
+  modeloId         String
+  modelo           ModeloCalidad @relation(fields: [modeloId], references: [id])
+  funcionSustantiva String?
+
+  caracteristicas  Caracteristica[]
+
+  createdAt        DateTime @default(now())
+
+  @@index([modeloId])
+}
+
+model Caracteristica {
+  id          String   @id @default(cuid())
+  nombre      String
+  descripcion String?
+  factorId    String
+  factor      Factor   @relation(fields: [factorId], references: [id])
+
+  indicadores Indicador[]
+
+  createdAt   DateTime @default(now())
+
+  @@index([factorId])
+}
+
+model Indicador {
+  id                 String   @id @default(cuid())
+  nombre             String
+  descripcion        String?
+  meta               Float
+  unidad             String?
+  formula            String?  @db.Text
+  caracteristicaId   String
+  caracteristica     Caracteristica @relation(fields: [caracteristicaId], references: [id])
+
+  createdAt          DateTime @default(now())
+
+    institucionId    String?
+  institucion      Institucion? @relation(fields: [institucionId], references: [id])
+
+@@index([caracteristicaId])
+
+  @@index([institucionId])
+}
+
+// ------------------------------------
+// REPOSITORIO DOCUMENTAL
+// ------------------------------------
+
+model DocumentoGestion {
+  id               String   @id @default(cuid())
+  titulo           String
+  descripcion      String?
+  categoria        String?
+  funcionSustantiva String?
+  programaId       String?
+  programa         ProgramaEducativo? @relation(fields: [programaId], references: [id])
+  tipo             String?
+  url              String
+  autorId          String
+  autor            User     @relation("DocAutor", fields: [autorId], references: [id])
+  institucionId    String
+  institucion      Institucion @relation(fields: [institucionId], references: [id])
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([institucionId])
+  @@index([programaId])
+  @@index([autorId])
+  @@index([categoria])
+}
+
+// ------------------------------------
+// MÓDULO DE GESTIÓN DE HORARIOS
+// ------------------------------------
+
+model Asignatura {
+  id        String   @id @default(cuid())
+  codigo    String   @unique
+  nombre    String
+  creditos  Int      @default(0)
+  semestreNivel Int  @default(1)
+  intensidadHorariaTeoricaSemanal   Int?
+  intensidadHorariaPracticaSemanal  Int?
+  intensidadHorariaLaboratorioSemanal Int?
+  estimadoEstudiantesPorGrupo Int?
+  numeroGrupos Int    @default(1)
+  requisitosAula String?
+  prerrequisitos String?
+  correquisitos  String?
+  bloquesHorariosPreferidos String?
+  bloquesHorariosNoDisponibles String?
+  programaIds String  // comma-separated program IDs
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  horarios              Horario[]
+  disponibilidadDocente DisponibilidadDocente[]
+  tributacionesRAP      MatrizTributacionRAP[]
+
+  institucionId String?
+  institucion   Institucion? @relation(fields: [institucionId], references: [id])
+  @@index([institucionId])
+}
+
+model DisponibilidadDocente {
+  id          String   @id @default(cuid())
+  docenteId   String
+  asignaturaId String?
+  asignatura  Asignatura? @relation(fields: [asignaturaId], references: [id])
+  diaSemana   String
+  horaInicio  String
+  horaFin     String
+  tipoDisponibilidad String @default("Disponible")
+  notas       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  institucionId String?
+  institucion   Institucion? @relation(fields: [institucionId], references: [id])
+  @@index([institucionId])
+  @@index([docenteId])
+  @@index([asignaturaId])
+}
+
+model DisponibilidadEspacio {
+  id          String   @id @default(cuid())
+  espacioId   String
+  diaSemana   String
+  horaInicio  String
+  horaFin     String
+  tipoDisponibilidad String @default("Disponible")
+  notas       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  institucionId String?
+  institucion   Institucion? @relation(fields: [institucionId], references: [id])
+  @@index([institucionId])
+  @@index([espacioId])
+}
+
+model Horario {
+  id            String   @id @default(cuid())
+  asignaturaId  String
+  asignatura    Asignatura @relation(fields: [asignaturaId], references: [id])
+  grupo         String
+  diaSemana     String
+  horaInicio    String
+  horaFin       String
+  aulaId        String?
+  programaId    String?
+  ano           Int
+  semestre      String
+  estado        String   @default("Pendiente")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  asignacion    AsignacionDocente?
+
+  institucionId String?
+  institucion   Institucion? @relation(fields: [institucionId], references: [id])
+  @@index([institucionId])
+  @@index([asignaturaId])
+  @@index([diaSemana])
+  @@index([ano, semestre])
+}
+
+model AsignacionDocente {
+  id          String   @id @default(cuid())
+  horarioId   String   @unique
+  horario     Horario  @relation(fields: [horarioId], references: [id])
+  docenteId   String
+  fechaAsignacion DateTime @default(now())
+  notas       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  institucionId String?
+  institucion   Institucion? @relation(fields: [institucionId], references: [id])
+  @@index([institucionId])
+  @@index([docenteId])
+}

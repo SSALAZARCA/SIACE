@@ -1,0 +1,113 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 210 40% 98%; /* Slate-50 */
+  --foreground: 222.2 84% 4.9%; /* Slate-950 */
+
+  --card: 0 0% 100%;
+  --card-foreground: 222.2 84% 4.9%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 84% 4.9%;
+
+  --primary: 243 75% 59%; /* Indigo-500 for a tech feel */
+  --primary-foreground: 210 40% 98%;
+
+  --secondary: 210 40% 96.1%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+
+  --accent: 210 40% 96.1%;
+  --accent-foreground: 222.2 47.4% 11.2%;
+
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 210 40% 98%;
+
+  --border: 214.3 31.8% 91.4%;
+  --input: 214.3 31.8% 91.4%;
+  --ring: 243 75% 59%;
+
+  --chart-1: 221.2 83.2% 53.3%;
+  --chart-2: 142.1 76.2% 36.3%;
+  --chart-3: 24.6 95% 45%;
+  --chart-4: 262.1 83.3% 57.8%;
+  --chart-5: 346.8 77.2% 49.8%;
+
+  --radius: 0.75rem; /* slightly rounder corners for modern look */
+}
+
+.dark {
+  --background: 222.2 84% 4.9%; /* Deep Slate */
+  --foreground: 210 40% 98%;
+
+  --card: 222.2 47.4% 9.5%; /* Elevated Slate-900 */
+  --card-foreground: 210 40% 98%;
+
+  --popover: 222.2 47.4% 9.5%;
+  --popover-foreground: 210 40% 98%;
+
+  --primary: 243 85% 68%; /* Crisp Indigo for dark mode */
+  --primary-foreground: 210 40% 98%;
+
+  --secondary: 217.2 32.6% 16%;
+  --secondary-foreground: 210 40% 98%;
+
+  --muted: 217.2 32.6% 16%;
+  --muted-foreground: 215 20.2% 68%;
+
+  --accent: 217.2 32.6% 18%;
+  --accent-foreground: 210 40% 98%;
+
+  --destructive: 0 62.8% 45%;
+  --destructive-foreground: 210 40% 98%;
+
+  --border: 217.2 32.6% 19%;
+  --input: 217.2 32.6% 19%;
+  --ring: 243 85% 68%;
+
+  --chart-1: 217.2 91.2% 59.8%;
+  --chart-2: 142.1 70.6% 45.3%;
+  --chart-3: 38 92% 50%;
+  --chart-4: 270 70% 65%;
+  --chart-5: 350 89% 60%;
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+/* Scrollbar sutil y moderno */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
+}
+
+.animation-delay-2000 {
+  animation-delay: 2s;
+}
+.animation-delay-4000 {
+  animation-delay: 4s;
+}
